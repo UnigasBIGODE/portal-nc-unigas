@@ -9,6 +9,7 @@ import { Aviso, Badge, Button, Card, CardHeader, ErrorState, Field, Input, PageH
 import { CheckCircle2, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LumaAvatar } from '@/components/Assistente';
+import { DiagnosticoEmail } from '@/components/DiagnosticoEmail';
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
@@ -151,6 +152,7 @@ export default function Configuracoes() {
             </Field>
           </div>
         </Card>
+        <DiagnosticoEmail className="lg:col-span-2" />
         <Card className="lg:col-span-2">
           <CardHeader
             title="Textos para o Obrasoft"

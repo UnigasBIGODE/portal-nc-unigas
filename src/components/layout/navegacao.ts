@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Bell,
+  Send,
   Building2,
   ClipboardList,
   FileSpreadsheet,
@@ -27,6 +28,7 @@ export const MENU: ItemNav[] = [
 
 export const ADMIN: ItemNav[] = [
   { to: '/admin/pendencias', label: 'Pendências', icon: ListTodo },
+  { to: '/admin/lancamentos', label: 'Lançar no Obrasoft', icon: Send },
   { to: '/admin/importar', label: 'Importar dados', icon: Upload },
   { to: '/admin/classificacao', label: 'Classificação', icon: Tags },
   { to: '/admin/usuarios', label: 'Usuários', icon: Users },

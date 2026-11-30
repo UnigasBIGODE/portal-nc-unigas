@@ -14,7 +14,7 @@ const telas = [
   () => import('../pages/Alertas'),
   () => import('../pages/Conta'),
 ];
-const telasAdmin = [() => import('../pages/admin/Pendencias'), () => import('../pages/admin/Classificacao'), () => import('../pages/admin/Consolidado')];
+const telasAdmin = [() => import('../pages/admin/Pendencias'), () => import('../pages/admin/Lancamentos'), () => import('../pages/admin/Classificacao'), () => import('../pages/admin/Consolidado')];
 
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let feito = false;

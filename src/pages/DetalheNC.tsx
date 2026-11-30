@@ -1081,6 +1081,7 @@ export default function DetalheNC() {
     qc.invalidateQueries({ queryKey: ['dashboard'] });
     qc.invalidateQueries({ queryKey: ['alertas'] });
     qc.invalidateQueries({ queryKey: ['pendencias'] });
+    qc.invalidateQueries({ queryKey: ['lancamentos'] });
   };
 
   const atualizar = useMutation({
@@ -1265,6 +1266,7 @@ export default function DetalheNC() {
                 onConcluido={(d) => {
                   qc.setQueryData(chave, d);
                   qc.invalidateQueries({ queryKey: ['pendencias'] });
+                  qc.invalidateQueries({ queryKey: ['lancamentos'] });
                   setAba('comentarios');
                   toast({ tipo: 'sucesso', titulo: 'Reporte enviado', descricao: 'Os administradores foram avisados por e-mail.' });
                 }}
@@ -1398,7 +1400,7 @@ export default function DetalheNC() {
                   </p>
                   <p className="mt-0.5 text-[13px]">
                     <span className="font-medium">{h.campo_rotulo}</span>
-                    {h.campo === 'plano_acao' ? ' atualizado' : ['retomada', 'prorrogacao', 'prorrogacao_resposta', 'area_reportada', 'area_reportada_resposta'].includes(h.campo) ? (
+                    {h.campo === 'plano_acao' ? ' atualizado' : ['retomada', 'prorrogacao', 'prorrogacao_resposta', 'area_reportada', 'area_reportada_resposta', 'lancado_obrasoft'].includes(h.campo) ? (
                       <>
                         {': '}
                         <span className="font-medium">{h.valor_antigo}</span>

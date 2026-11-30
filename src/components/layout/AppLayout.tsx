@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast';
 import { useTheme } from '@/context/ThemeContext';
 import { useAlertas } from '@/hooks/queries';
 import { totalPendencias, usePendencias } from '@/pages/admin/Pendencias';
+import { useLancamentos } from '@/pages/admin/Lancamentos';
 import { Logo } from '../Logo';
 import { Avatar } from '../Avatar';
 import { AssistenteProvider } from '../Assistente';
@@ -168,6 +169,7 @@ function Sidebar({ aberto, fechar, recolhido, alternarRecolhido }: { aberto: boo
   const { usuario, isAdmin, logout, config } = useAuth();
   const { data: alertas } = useAlertas();
   const { data: pend } = usePendencias(isAdmin);
+  const { data: lanc } = useLancamentos(isAdmin);
   const navigate = useNavigate();
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   useEffect(() => {
@@ -276,7 +278,7 @@ function Sidebar({ aberto, fechar, recolhido, alternarRecolhido }: { aberto: boo
               {!r ? <p className="label-xs mb-2 mt-6 px-3">Administração</p> : <div className="mx-auto my-4 h-px w-6 bg-line" />}
               <div className="space-y-0.5">
                 {ADMIN.map((m, i) => (
-                  <ItemMenu key={m.to} item={m} indice={MENU.length + i} recolhido={r} badge={m.to === '/admin/pendencias' ? totalPendencias(pend) : undefined} />
+                  <ItemMenu key={m.to} item={m} indice={MENU.length + i} recolhido={r} badge={m.to === '/admin/pendencias' ? totalPendencias(pend) : m.to === '/admin/lancamentos' ? lanc?.pendentes : undefined} />
                 ))}
               </div>
             </>

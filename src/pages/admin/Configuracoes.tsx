@@ -5,7 +5,7 @@ import type { ConfigPublica } from '@/lib/types';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/Toast';
 import { useTitulo } from '@/hooks/queries';
-import { Aviso, Badge, Button, Card, CardHeader, ErrorState, Field, Input, PageHeader, Select, Skeleton } from '@/components/ui';
+import { Aviso, Badge, Button, Card, CardHeader, ErrorState, Field, Input, PageHeader, Select, Skeleton, Textarea } from '@/components/ui';
 import { CheckCircle2, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LumaAvatar } from '@/components/Assistente';
@@ -148,6 +148,23 @@ export default function Configuracoes() {
             </Field>
             <Field label="E-mail de suporte" hint="Aparece no menu “Suporte”">
               <Input type="email" {...campo('email_suporte')} />
+            </Field>
+          </div>
+        </Card>
+        <Card className="lg:col-span-2">
+          <CardHeader
+            title="Textos para o Obrasoft"
+            description="Modelos do texto pronto em Lançar no Obrasoft. Use: {nc} {area} {titulo} {data_execucao} {prazo_de} {prazo_para} {motivo} {observacao} {arquivos}"
+          />
+          <div className="grid gap-4 p-5 pt-4 lg:grid-cols-3">
+            <Field label="Envio para verificação">
+              <Textarea className="min-h-[110px] text-[13px]" {...campo('modelo_obs_verificacao')} />
+            </Field>
+            <Field label="Prorrogação de prazo">
+              <Textarea className="min-h-[110px] text-[13px]" {...campo('modelo_obs_prorrogacao')} />
+            </Field>
+            <Field label="Evidência avulsa">
+              <Textarea className="min-h-[110px] text-[13px]" {...campo('modelo_obs_evidencia')} />
             </Field>
           </div>
         </Card>

@@ -106,7 +106,7 @@ export default function Conta() {
             <p className="text-lg font-semibold">{usuario.nome}</p>
             <p className="text-sm text-muted">
               {usuario.email}
-              {usuario.tr && ` · ${usuario.tr}`}
+              {usuario.tr && ` · Matrícula ${usuario.tr}`}
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {isAdmin ? (

@@ -141,7 +141,7 @@ export default function Usuarios() {
                     </div>
                     <p className="truncate text-[12px] text-muted">
                       {u.email}
-                      {u.tr && ` · ${u.tr}`}
+                      {u.tr && ` · Matrícula ${u.tr}`}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1">
                       {u.perfil === 'ADMIN' ? (
@@ -182,7 +182,7 @@ export default function Usuarios() {
                           <p className="font-medium">{u.nome}</p>
                           <p className="text-[12px] text-muted">
                             {u.email}
-                            {u.tr && ` · ${u.tr}`}
+                            {u.tr && ` · Matrícula ${u.tr}`}
                           </p>
                         </div>
                       </div>
@@ -239,8 +239,8 @@ export default function Usuarios() {
             <Field label="E-mail">
               <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </Field>
-            <Field label="TR">
-              <Input value={form.tr} onChange={(e) => setForm({ ...form, tr: e.target.value })} placeholder="TR000000" />
+            <Field label="Matrícula" hint="Opcional · qualquer formato (números, letras, traços…)">
+              <Input value={form.tr} onChange={(e) => setForm({ ...form, tr: e.target.value })} placeholder="Ex.: 12345 ou TR069992" maxLength={40} />
             </Field>
             <Field label="Perfil">
               <Select value={form.perfil} onChange={(e) => setForm({ ...form, perfil: e.target.value as Form['perfil'] })}>

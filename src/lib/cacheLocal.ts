@@ -12,6 +12,8 @@ const CHAVE_SESSAO = 'unigas_cache_sessao';
 
 /** Mude quando o formato dos dados mudar: descarta caches antigos. */
 export const VERSAO_CACHE = 'v1.7.1';
+/** Versão do formato das telas guardadas (independe da sessão: mudar não desloga ninguém). */
+export const VERSAO_DADOS = 'd1.9.8';
 /** Dados com mais de 7 dias não são mostrados. */
 export const IDADE_MAXIMA_CACHE = 7 * 24 * 60 * 60 * 1000;
 /** Telas que não vale a pena guardar (grandes ou sensíveis). */
@@ -48,6 +50,15 @@ export function guardarSessao(sessao: Sessao | null) {
     }
   } catch {
     /* sem espaço ou navegação privada: segue sem cache */
+  }
+}
+
+/** Apaga só as telas guardadas (mantém o login). */
+export function limparDadosGuardados() {
+  try {
+    localStorage.removeItem(CHAVE_DADOS);
+  } catch {
+    /* ignora */
   }
 }
 

@@ -3,7 +3,8 @@ import ReactDOM from 'react-dom/client';
 import { HashRouter, MemoryRouter } from 'react-router-dom';
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { deveGuardar, IDADE_MAXIMA_CACHE, persistidor, VERSAO_CACHE } from './lib/cacheLocal';
+import { deveGuardar, IDADE_MAXIMA_CACHE, persistidor, VERSAO_DADOS } from './lib/cacheLocal';
+import { marcarAberturaOk, ProtecaoGeral } from './components/ProtecaoGeral';
 import { MotionConfig } from 'framer-motion';
 import App from './App';
 import { ToastProvider } from './components/Toast';
@@ -38,13 +39,14 @@ const queryClient = new QueryClient({
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
+    <ProtecaoGeral>
     <Router>
       <PersistQueryClientProvider
         client={queryClient}
         persistOptions={{
           persister: persistidor,
           maxAge: IDADE_MAXIMA_CACHE,
-          buster: VERSAO_CACHE,
+          buster: VERSAO_DADOS,
           dehydrateOptions: { shouldDehydrateQuery: (q) => deveGuardar(q.queryKey, q.state.status) },
         }}
       >
@@ -59,5 +61,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         </ThemeProvider>
       </PersistQueryClientProvider>
     </Router>
+    </ProtecaoGeral>
   </React.StrictMode>,
 );
+marcarAberturaOk();

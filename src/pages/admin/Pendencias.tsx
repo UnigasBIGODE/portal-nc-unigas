@@ -30,11 +30,32 @@ export interface Pendencias {
 /** Total que aparece no menu (o que exige ação do admin). */
 export function totalPendencias(p?: Pendencias) {
   if (!p) return 0;
-  return p.prorrogacoes.total + (p.areaContestada?.total ?? 0) + p.aClassificar.total + p.finalizadasSemExecucao.total + p.areasSemResponsavel.total;
+  const t = (l?: Lista<unknown>) => Number(l?.total) || 0;
+  return t(p.prorrogacoes) + t(p.areaContestada) + t(p.aClassificar) + t(p.finalizadasSemExecucao) + t(p.areasSemResponsavel);
+}
+
+const LISTAS = ['prorrogacoes', 'areaContestada', 'aClassificar', 'semPlano', 'finalizadasSemExecucao', 'areasSemResponsavel', 'usuariosSemAcesso'] as const;
+
+/** Garante o formato { total, itens } em todas as listas (dados guardados antigos ou incompletos não quebram a tela). */
+function normalizarPendencias(p: Partial<Pendencias> | null | undefined): Pendencias {
+  const r = { ...(p ?? {}) } as Record<string, unknown>;
+  for (const k of LISTAS) {
+    const l = r[k] as Partial<Lista<unknown>> | undefined;
+    const itens = Array.isArray(l?.itens) ? l!.itens : [];
+    r[k] = { total: Number(l?.total) || itens.length, itens };
+  }
+  return r as unknown as Pendencias;
 }
 
 export function usePendencias(ativo = true) {
-  return useQuery({ queryKey: ['pendencias'], queryFn: () => api<Pendencias>('pendencias'), enabled: ativo, staleTime: 5 * 60_000, refetchInterval: 10 * 60_000 });
+  return useQuery({
+    queryKey: ['pendencias'],
+    queryFn: () => api<Pendencias>('pendencias'),
+    select: normalizarPendencias,
+    enabled: ativo,
+    staleTime: 5 * 60_000,
+    refetchInterval: 10 * 60_000,
+  });
 }
 
 type Tom = 'info' | 'warning' | 'danger' | 'neutral';

@@ -151,9 +151,8 @@ function EditarNC({ nc, aberto, fechar, salvar, salvando, erro }: { nc: NC; aber
             ))}
           </Select>
         </Field>
-        <Field label="Região">
-          <Input value={v.regiao} onChange={s('regiao')} list="regioes" />
-          <datalist id="regioes">{op?.regioes.map((r) => <option key={r} value={r} />)}</datalist>
+        <Field label="Região/Autor" hint="Escreva quem foi (equipe ou pessoa)">
+          <Input value={v.regiao} onChange={s('regiao')} placeholder="Ex.: Equipe Claiton" autoComplete="off" />
         </Field>
         <Field label="Data de cadastro">
           <Input type="date" value={v.data_cadastro} onChange={s('data_cadastro')} />
@@ -1452,7 +1451,7 @@ export default function DetalheNC() {
               <Linha rotulo="Resp. resolução">{nc.resp_resolucao}</Linha>
               <Linha rotulo="Verificador (Comgás)">{nc.verificador}</Linha>
               <Linha rotulo="Gerência">{nc.gerencia}</Linha>
-              <Linha rotulo="Região">{nc.regiao}</Linha>
+              <Linha rotulo="Região/Autor">{nc.regiao}</Linha>
               <Linha rotulo="Data de cadastro">{fmtData(nc.data_cadastro)}</Linha>
               <Linha rotulo="Prazo">{fmtData(nc.prazo)}</Linha>
               <Linha rotulo="Data da execução">{nc.data_execucao ? fmtData(nc.data_execucao) : '—'}</Linha>

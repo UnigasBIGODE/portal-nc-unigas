@@ -84,7 +84,7 @@ export default function ListaNCs() {
   }
 
   const cont = q.data?.contagens;
-  const ROTULOS: Record<string, string> = { area: 'Área', gerencia: 'Gerência', etapa: 'Etapa', criticidade: 'Criticidade', regiao: 'Região', status: 'Status', verificador: 'Verificador', busca: 'Busca' };
+  const ROTULOS: Record<string, string> = { area: 'Área', gerencia: 'Gerência', etapa: 'Etapa', criticidade: 'Criticidade', regiao: 'Região/Autor', status: 'Status', verificador: 'Verificador', busca: 'Busca' };
   const chips = Object.entries(ROTULOS)
     .filter(([k]) => filtros[k as keyof FiltrosNC])
     .map(([k, rotulo]) => ({ k, rotulo, v: filtros[k as keyof FiltrosNC] as string }));

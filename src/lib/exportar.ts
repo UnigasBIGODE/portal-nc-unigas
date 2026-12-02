@@ -20,7 +20,7 @@ function linhas(itens: NC[], rotulos?: string[]) {
     Etapa: n.etapa,
     'Status de prazo': n.status_prazo,
     'Dias de atraso': n.dias_atraso,
-    'Região': n.regiao,
+    'Região/Autor': n.regiao,
   }));
 }
 

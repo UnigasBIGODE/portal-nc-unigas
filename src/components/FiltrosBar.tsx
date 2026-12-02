@@ -91,8 +91,8 @@ export function FiltrosBar({
         </Select>
       )}
       {campos.includes('regiao') && (
-        <Select className={cls} value={valor.regiao ?? ''} onChange={(e) => set('regiao', e.target.value)} ativo={!!valor.regiao} icone={<MapaIcone className={ic} />} aria-label="Região">
-          <option value="">Todas as regiões</option>
+        <Select className={cls} value={valor.regiao ?? ''} onChange={(e) => set('regiao', e.target.value)} ativo={!!valor.regiao} icone={<MapaIcone className={ic} />} aria-label="Região/Autor">
+          <option value="">Região/Autor: todos</option>
           {op?.regioes.map((a) => (
             <option key={a}>{a}</option>
           ))}

@@ -86,8 +86,13 @@ function EditarNC({ nc, aberto, fechar, salvar, salvando, erro }: { nc: NC; aber
   const { data: op } = useOpcoesFiltro();
   const { config } = useAuth();
   const [v, setV] = useState({
+    titulo: nc.titulo ?? '',
+    descricao: nc.descricao ?? '',
+    plano_acao: nc.plano_acao ?? '',
     area_responsavel: nc.area_responsavel,
     etapa: nc.etapa,
+    resp_resolucao: nc.resp_resolucao ?? '',
+    data_cadastro: nc.data_cadastro?.slice(0, 10) ?? '',
     criticidade: nc.criticidade === null ? '' : String(nc.criticidade),
     prazo: nc.prazo?.slice(0, 10) ?? '',
     data_execucao: nc.data_execucao?.slice(0, 10) ?? '',
@@ -114,6 +119,15 @@ function EditarNC({ nc, aberto, fechar, salvar, salvando, erro }: { nc: NC; aber
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Título (endereço / local)" className="sm:col-span-2">
+          <Input value={v.titulo} onChange={s('titulo')} />
+        </Field>
+        <Field label="Descrição" className="sm:col-span-2">
+          <Textarea value={v.descricao} onChange={s('descricao')} className="min-h-[80px]" />
+        </Field>
+        <Field label="Plano de ação" className="sm:col-span-2">
+          <Textarea value={v.plano_acao} onChange={s('plano_acao')} className="min-h-[70px]" />
+        </Field>
         <Field label="Área responsável">
           <Select value={v.area_responsavel} onChange={s('area_responsavel')}>
             <option value="">A classificar</option>
@@ -141,6 +155,9 @@ function EditarNC({ nc, aberto, fechar, salvar, salvando, erro }: { nc: NC; aber
           <Input value={v.regiao} onChange={s('regiao')} list="regioes" />
           <datalist id="regioes">{op?.regioes.map((r) => <option key={r} value={r} />)}</datalist>
         </Field>
+        <Field label="Data de cadastro">
+          <Input type="date" value={v.data_cadastro} onChange={s('data_cadastro')} />
+        </Field>
         <Field label="Prazo">
           <Input type="date" value={v.prazo} onChange={s('prazo')} />
         </Field>
@@ -153,6 +170,9 @@ function EditarNC({ nc, aberto, fechar, salvar, salvando, erro }: { nc: NC; aber
         <Field label="Gerência">
           <Input value={v.gerencia} onChange={s('gerencia')} list="gerencias" />
           <datalist id="gerencias">{op?.gerencias.map((r) => <option key={r} value={r} />)}</datalist>
+        </Field>
+        <Field label="Resp. resolução">
+          <Input value={v.resp_resolucao} onChange={s('resp_resolucao')} />
         </Field>
       </div>
       {erro && <Aviso className="mt-4">{erro}</Aviso>}
@@ -1311,7 +1331,7 @@ export default function DetalheNC() {
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <div className="stagger space-y-4 lg:col-span-2">
           <Card>
-            <CardHeader title="Descrição" />
+            <CardHeader title="Descrição" action={podeEditarTudo ? <Button variant="ghost" size="sm" onClick={() => { setErro(null); setEditar(true); }}><Pencil className="h-3.5 w-3.5" /> Editar</Button> : undefined} />
             <p className="whitespace-pre-line p-5 pt-3 text-[14px] leading-relaxed text-fg/90">{nc.descricao || '—'}</p>
           </Card>
 
@@ -1426,7 +1446,7 @@ export default function DetalheNC() {
 
         <div className="stagger space-y-4">
           <Card>
-            <CardHeader title="Dados" />
+            <CardHeader title="Dados" action={podeEditarTudo ? <Button variant="ghost" size="sm" onClick={() => { setErro(null); setEditar(true); }}><Pencil className="h-3.5 w-3.5" /> Editar</Button> : undefined} />
             <dl className="px-5 pb-3 pt-2">
               <Linha rotulo="Área responsável">{nc.area}</Linha>
               <Linha rotulo="Resp. resolução">{nc.resp_resolucao}</Linha>

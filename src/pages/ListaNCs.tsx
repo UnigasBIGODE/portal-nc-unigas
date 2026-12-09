@@ -87,7 +87,7 @@ export default function ListaNCs() {
   const ROTULOS: Record<string, string> = { area: 'Área', gerencia: 'Gerência', etapa: 'Etapa', criticidade: 'Criticidade', regiao: 'Região/Autor', status: 'Status', verificador: 'Verificador', busca: 'Busca' };
   const chips = Object.entries(ROTULOS)
     .filter(([k]) => filtros[k as keyof FiltrosNC])
-    .map(([k, rotulo]) => ({ k, rotulo, v: filtros[k as keyof FiltrosNC] as string }));
+    .map(([k, rotulo]) => ({ k, rotulo: k === 'area' && String(filtros.area).includes('|') ? 'Áreas' : rotulo, v: k === 'area' ? String(filtros.area).split('|').join(', ') : (filtros[k as keyof FiltrosNC] as string) }));
 
   return (
     <div>

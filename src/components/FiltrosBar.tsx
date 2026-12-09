@@ -57,7 +57,7 @@ export function FiltrosBar({
         </>
       )}
       {campos.includes('area') && (usuario?.perfil === 'ADMIN' || (op?.areas.length ?? 0) > 1) && (
-        <Select className={cls} value={valor.area ?? ''} onChange={(e) => set('area', e.target.value)} ativo={!!valor.area} icone={<Users className={ic} />} aria-label="Área">
+        <Select multiplo rotuloVarios={(n) => `${n} áreas`} className={cls} value={valor.area ?? ''} onChange={(e) => set('area', e.target.value)} ativo={!!valor.area} icone={<Users className={ic} />} aria-label="Área">
           <option value="">Todas as áreas</option>
           {op?.areas.map((a) => (
             <option key={a}>{a}</option>

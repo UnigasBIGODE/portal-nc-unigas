@@ -217,18 +217,32 @@ type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'onChange'> & {
   ativo?: boolean;
   /** Ícone à esquerda do texto. */
   icone?: ReactNode;
+  /** Permite marcar várias opções. O valor vira os itens separados por "|" (opção "" = limpar tudo). */
+  multiplo?: boolean;
+  /** Texto do campo quando há mais de uma opção marcada. */
+  rotuloVarios?: (n: number) => string;
 };
+
+export const SEP_MULTI = '|';
+export const lerMulti = (v?: string | null) => (v ? String(v).split(SEP_MULTI).filter(Boolean) : []);
 
 /**
  * Lista de opções com o visual do portal (substitui o <select> nativo, que usa o menu do sistema):
  * popover animado com vidro, marcação da opção escolhida, busca em listas longas e teclado.
  * Mantém a mesma API do <select>: <option> como filhos e onChange(e) com e.target.value.
  */
-export function Select({ className, children, style, value, defaultValue, onChange, disabled, ativo, icone, name, id, ...resto }: SelectProps) {
+export function Select({ className, children, style, value, defaultValue, onChange, disabled, ativo, icone, name, id, multiplo, rotuloVarios, ...resto }: SelectProps) {
   const opcoes = lerOpcoes(children);
   const [interno, setInterno] = useState(String(defaultValue ?? opcoes[0]?.value ?? ''));
   const atual = value !== undefined && value !== null ? String(value) : interno;
-  const sel = opcoes.find((o) => o.value === atual) ?? opcoes[0];
+  const marcadas = multiplo ? lerMulti(atual) : [];
+  const sel = multiplo
+    ? marcadas.length === 1
+      ? opcoes.find((o) => o.value === marcadas[0]) ?? opcoes[0]
+      : marcadas.length > 1
+        ? { value: atual, label: rotuloVarios ? rotuloVarios(marcadas.length) : `${marcadas.length} selecionadas`, texto: '' }
+        : opcoes[0]
+    : opcoes.find((o) => o.value === atual) ?? opcoes[0];
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState('');
   const [foco, setFoco] = useState(0);
@@ -258,7 +272,7 @@ export function Select({ className, children, style, value, defaultValue, onChan
     if (disabled) return;
     posicionar();
     setBusca('');
-    setFoco(Math.max(0, opcoes.findIndex((o) => o.value === atual)));
+    setFoco(Math.max(0, opcoes.findIndex((o) => (multiplo ? o.value === (marcadas[0] ?? '') : o.value === atual))));
     setAberto(true);
   }
   function fechar(devolverFoco = true) {
@@ -267,6 +281,16 @@ export function Select({ className, children, style, value, defaultValue, onChan
   }
   function escolher(o: OpcaoSel) {
     if (o.disabled) return;
+    if (multiplo) {
+      const novo = o.value === '' ? [] : marcadas.includes(o.value) ? marcadas.filter((m) => m !== o.value) : [...marcadas, o.value];
+      // mantém a ordem da lista de opções
+      const ordenado = opcoes.map((x) => x.value).filter((v) => novo.includes(v)).join(SEP_MULTI);
+      if (value === undefined) setInterno(ordenado);
+      const alvo = { value: ordenado, name };
+      onChange?.({ target: alvo, currentTarget: alvo });
+      if (o.value === '') fechar();
+      return;
+    }
     if (value === undefined) setInterno(o.value);
     const alvo = { value: o.value, name };
     if (o.value !== atual) onChange?.({ target: alvo, currentTarget: alvo });
@@ -418,7 +442,7 @@ export function Select({ className, children, style, value, defaultValue, onChan
                 )}
                 <div className="overflow-y-auto overscroll-contain" style={{ maxHeight: pos.maxH - (comBusca ? 46 : 0) }}>
                   {visiveis.map((o, i) => {
-                    const escolhida = o.value === atual;
+                    const escolhida = multiplo ? (o.value === '' ? marcadas.length === 0 : marcadas.includes(o.value)) : o.value === atual;
                     return (
                       <div
                         key={o.value + i}
@@ -436,8 +460,13 @@ export function Select({ className, children, style, value, defaultValue, onChan
                         )}
                       >
                         {foco === i && <motion.span layoutId={`sel-foco-${listaId}`} className="lg-glass rounded-xl" transition={{ type: 'spring', stiffness: 600, damping: 38 }} />}
+                        {multiplo && o.value !== '' && (
+                          <span className={cn('relative grid h-4 w-4 shrink-0 place-items-center rounded-[5px] border transition-colors', escolhida ? 'border-brand bg-brand text-white' : 'border-fg/25')}>
+                            {escolhida && <Check className="h-3 w-3" strokeWidth={3} />}
+                          </span>
+                        )}
                         <span className="relative min-w-0 flex-1 truncate">{o.label}</span>
-                        {escolhida && (
+                        {escolhida && !(multiplo && o.value !== '') && (
                           <motion.span className="relative" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 600, damping: 20 }}>
                             <Check className="h-4 w-4" />
                           </motion.span>

@@ -160,6 +160,7 @@ class Sheet {
   getDataRange() { return new Range(this, 1, 1, Math.max(this.getLastRow(), 1), Math.max(this.getLastColumn(), 1)); }
   getRange(r, c, nr = 1, nc = 1) { return new Range(this, r, c, nr, nc); }
   setFrozenRows() { return this; }
+  clearContents() { this._d().length = 0; return this; }
 }
 
 const ss = {

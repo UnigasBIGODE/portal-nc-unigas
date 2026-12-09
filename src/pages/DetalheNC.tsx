@@ -16,6 +16,7 @@ import { enviarOuGuardar } from '@/lib/filaOffline';
 import { detalheProvisorio, ncDasListas } from '@/lib/preCarregarNC';
 import { useOpcoesFiltro, useTitulo } from '@/hooks/queries';
 import { Aviso, Badge, Button, Card, CardHeader, Dialog, EmptyState, ErrorState, Field, Input, Select, Skeleton, Tabs, Textarea } from '@/components/ui';
+import { BuscaNome } from '@/components/BuscaNome';
 import { AlertaBadge, CriticidadeBadge, EtapaBadge, StatusPrazoBadge } from '@/components/StatusBadges';
 
 function Linha({ rotulo, children }: { rotulo: string; children: ReactNode }) {
@@ -85,6 +86,7 @@ function LinhaDoTempo({ nc }: { nc: NC }) {
 function EditarNC({ nc, aberto, fechar, salvar, salvando, erro }: { nc: NC; aberto: boolean; fechar: () => void; salvar: (c: Record<string, unknown>) => void; salvando: boolean; erro: string | null }) {
   const { data: op } = useOpcoesFiltro();
   const { config } = useAuth();
+  const autores = useQuery({ queryKey: ['autores'], queryFn: () => api<string[]>('autores.listar'), staleTime: 30 * 60_000, enabled: aberto });
   const [v, setV] = useState({
     titulo: nc.titulo ?? '',
     descricao: nc.descricao ?? '',
@@ -151,8 +153,8 @@ function EditarNC({ nc, aberto, fechar, salvar, salvando, erro }: { nc: NC; aber
             ))}
           </Select>
         </Field>
-        <Field label="Região/Autor" hint="Escreva quem foi (equipe ou pessoa)">
-          <Input value={v.regiao} onChange={s('regiao')} placeholder="Ex.: Equipe Claiton" autoComplete="off" />
+        <Field label="Região/Autor" hint="Pesquise o responsável ou escreva outro nome">
+          <BuscaNome value={v.regiao ?? ''} onChange={(x) => setV({ ...v, regiao: x })} opcoes={autores.data ?? []} carregando={autores.isLoading} placeholder="Pesquisar responsável…" />
         </Field>
         <Field label="Data de cadastro">
           <Input type="date" value={v.data_cadastro} onChange={s('data_cadastro')} />

@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, CheckCheck, ClipboardCopy, Download, ExternalLink, FileArchive, Paperclip, RotateCcw, Send, X } from 'lucide-react';
+import { baixarAnexoBytes } from '@/lib/video';
 import { api, mensagemErro } from '@/lib/api';
 import { cn, fmtData, fmtDataHora } from '@/lib/utils';
 import { useTitulo } from '@/hooks/queries';
@@ -59,17 +60,8 @@ const extensao = (nome: string) => (nome.match(/\.[a-z0-9]{1,5}$/i)?.[0] ?? '').
 /** Nome organizado para o arquivo baixado: NC88563_verificacao_1.jpg */
 const nomeArquivo = (it: ItemLancamento, i: number, original: string) => `NC${it.nc_id}_${it.tipo}_${i + 1}${extensao(original)}`;
 
-async function buscarArquivo(id: string) {
-  const r = await api<{ nome: string; mimeType: string; base64: string }>('baixarAnexo', { id });
-  return r;
-}
-
-function base64ParaBytes(b64: string) {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
+/** Vídeos grandes chegam em partes (ver lib/video). */
+const buscarArquivo = (id: string) => baixarAnexoBytes(id);
 
 function salvarBlob(blob: Blob, nome: string) {
   const url = URL.createObjectURL(blob);
@@ -92,7 +84,7 @@ async function baixarZip(itens: ItemLancamento[], progresso?: (feitos: number, t
     const pasta = itens.length > 1 ? zip.folder(`NC${it.nc_id}`)! : zip;
     for (let i = 0; i < it.arquivos.length; i++) {
       const r = await buscarArquivo(it.arquivos[i].id);
-      pasta.file(nomeArquivo(it, i, r.nome || it.arquivos[i].nome), base64ParaBytes(r.base64));
+      pasta.file(nomeArquivo(it, i, r.nome || it.arquivos[i].nome), r.bytes);
       progresso?.(++feitos, total);
     }
   }
@@ -153,7 +145,7 @@ function Cartao({ it, selecionado, alternar, marcar, indice }: {
   async function baixarUm(i: number) {
     try {
       const r = await buscarArquivo(it.arquivos[i].id);
-      salvarBlob(new Blob([base64ParaBytes(r.base64)], { type: r.mimeType }), nomeArquivo(it, i, r.nome || it.arquivos[i].nome));
+      salvarBlob(new Blob([r.bytes], { type: r.mimeType }), nomeArquivo(it, i, r.nome || it.arquivos[i].nome));
     } catch (e) {
       toast({ tipo: 'erro', titulo: 'Não foi possível baixar', descricao: mensagemErro(e) });
     }

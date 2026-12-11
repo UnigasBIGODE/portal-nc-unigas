@@ -75,7 +75,7 @@ export function mensagemErro(e: unknown): string {
   return 'Algo deu errado. Tente novamente.';
 }
 
-export function arquivoParaBase64(file: File): Promise<string> {
+export function arquivoParaBase64(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(',')[1] ?? '');

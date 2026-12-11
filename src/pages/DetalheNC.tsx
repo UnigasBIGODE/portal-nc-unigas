@@ -7,8 +7,8 @@ import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-
 import { useToast } from '@/components/Toast';
 import { SucessoAnimado } from '@/components/Celebracao';
 import { comprimirImagem, nomeFotoCamera } from '@/lib/imagem';
-import { ArrowLeft, ArrowRight, Camera, CalendarClock, Check, Flag, CheckCircle2, Download, Eye, FileText, ImagePlus, Loader2, MessageSquare, Paperclip, Pencil, Repeat, RotateCcw, Send, SendHorizontal, Trash2, Undo2, Upload, X } from 'lucide-react';
-import { api, arquivoParaBase64, baixarBase64, mensagemErro } from '@/lib/api';
+import { ArrowLeft, ArrowRight, Camera, CalendarClock, Check, Flag, CheckCircle2, Download, Eye, FileText, ImagePlus, Play, Video, Loader2, MessageSquare, Paperclip, Pencil, Repeat, RotateCcw, Send, SendHorizontal, Trash2, Undo2, Upload, X } from 'lucide-react';
+import { api, arquivoParaBase64, mensagemErro } from '@/lib/api';
 import type { DetalheNC as DetalheT, Etapa, NC } from '@/lib/types';
 import { cn, fmtData, fmtDataHora, hojeISO, iniciais } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
@@ -17,6 +17,7 @@ import { detalheProvisorio, ncDasListas } from '@/lib/preCarregarNC';
 import { useOpcoesFiltro, useTitulo } from '@/hooks/queries';
 import { Aviso, Badge, Button, Card, CardHeader, Dialog, EmptyState, ErrorState, Field, Input, Select, Skeleton, Tabs, Textarea } from '@/components/ui';
 import { BuscaNome } from '@/components/BuscaNome';
+import { MAX_VIDEO, baixarAnexoBytes, ehVideo, enviarVideo, salvarBytes } from '@/lib/video';
 import { AlertaBadge, CriticidadeBadge, EtapaBadge, StatusPrazoBadge } from '@/components/StatusBadges';
 
 function Linha({ rotulo, children }: { rotulo: string; children: ReactNode }) {
@@ -306,11 +307,33 @@ const PASSOS_ENVIO = ['Preparando as evidências', 'Enviando para o servidor', '
 
 type ArquivoSel = { file: File; url?: string };
 
+/** Tamanho que conta no limite de 25 MB (vídeos vão à parte, em pedaços). */
+const tamanhoNormal = (l: ArquivoSel[]) => l.reduce((t, a) => t + (ehVideo(a.file) ? 0 : a.file.size), 0);
+
+/**
+ * Envia primeiro os vídeos (em partes, com progresso) e prepara os demais arquivos em base64.
+ * Devolve o que vai no pedido final: { arquivos, anexos_ids }.
+ */
+async function prepararEvidencias(ncId: number, lista: ArquivoSel[], tipo: 'fechamento' | 'prorrogacao', onVideo?: (texto: string, pct: number) => void) {
+  const videos = lista.filter((a) => ehVideo(a.file));
+  if (videos.length && typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Vídeos precisam de internet para enviar. Tente quando o sinal voltar ou envie só as fotos.');
+  const anexos_ids: string[] = [];
+  for (let i = 0; i < videos.length; i++) {
+    const rot = videos.length > 1 ? `Enviando vídeo ${i + 1} de ${videos.length}` : 'Enviando o vídeo';
+    const a = await enviarVideo(ncId, videos[i].file, { tipo, onProgresso: (p) => onVideo?.(rot, Math.round(p * 100)) });
+    anexos_ids.push(a.id);
+  }
+  const arquivos = [];
+  for (const a of lista) if (!ehVideo(a.file)) arquivos.push({ nome: a.file.name, mimeType: a.file.type || 'application/octet-stream', base64: await arquivoParaBase64(a.file) });
+  return { arquivos, anexos_ids };
+}
+
 /** Seleção de evidências: arrastar/clicar, tirar foto pela câmera do celular, miniaturas. Fotos grandes são reduzidas. */
 function CampoEvidencias({ arquivos, setArquivos, obrigatorio, texto }: { arquivos: ArquivoSel[]; setArquivos: (f: (a: ArquivoSel[]) => ArquivoSel[]) => void; obrigatorio?: boolean; texto?: string }) {
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
+  const filmadora = useRef<HTMLInputElement>(null);
   const [arrastando, setArrastando] = useState(false);
   const [preparando, setPreparando] = useState(0);
   const contador = useRef(0);
@@ -321,22 +344,24 @@ function CampoEvidencias({ arquivos, setArquivos, obrigatorio, texto }: { arquiv
     setPreparando((n) => n + entrada.length);
     const novos: ArquivoSel[] = [];
     for (const original of entrada) {
-      let f = daCamera ? nomeFotoCamera(original, ++contador.current) : original;
-      f = await comprimirImagem(f);
+      const video = ehVideo(original);
+      let f = daCamera && !video ? nomeFotoCamera(original, ++contador.current) : original;
+      if (!video) f = await comprimirImagem(f);
       setPreparando((n) => n - 1);
-      if (f.size > MAX_ARQUIVO) {
-        toast({ tipo: 'erro', titulo: 'Arquivo muito grande', descricao: `${f.name} passa de 10 MB.` });
+      if (video ? f.size > MAX_VIDEO : f.size > MAX_ARQUIVO) {
+        toast({ tipo: 'erro', titulo: 'Arquivo muito grande', descricao: `${f.name} passa de ${video ? '200' : '10'} MB.` });
         continue;
       }
-      novos.push({ file: f, url: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined });
+      novos.push({ file: f, url: f.type.startsWith('image/') || video ? URL.createObjectURL(f) : undefined });
     }
     setArquivos((a) => [...a, ...novos].slice(0, 10));
   }
 
   return (
     <div className="space-y-3">
-              <input ref={input} type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" className="hidden" onChange={(e) => { void adicionar(e.target.files); e.target.value = ''; }} />
+              <input ref={input} type="file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" className="hidden" onChange={(e) => { void adicionar(e.target.files); e.target.value = ''; }} />
               <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void adicionar(e.target.files, true); e.target.value = ''; }} />
+              <input ref={filmadora} type="file" accept="video/*" capture="environment" className="hidden" onChange={(e) => { void adicionar(e.target.files, true); e.target.value = ''; }} />
               <motion.button
                 type="button"
                 onClick={() => input.current?.click()}
@@ -353,9 +378,9 @@ function CampoEvidencias({ arquivos, setArquivos, obrigatorio, texto }: { arquiv
                 <motion.span className="grid h-12 w-12 place-items-center rounded-full bg-brand/[0.08] text-brand" animate={{ y: [0, -4, 0] }} transition={{ duration: 2.4, repeat: Infinity }}>
                   <ImagePlus className="h-5 w-5" />
                 </motion.span>
-                <p className="mt-3 text-[14px] font-semibold">{texto ?? 'Clique ou arraste as fotos e documentos'}</p>
+                <p className="mt-3 text-[14px] font-semibold">{texto ?? 'Clique ou arraste as fotos, vídeos e documentos'}</p>
                 <p className="mt-1 text-[12px] text-muted">
-                  {obrigatorio ? 'Obrigatório: ao menos 1 evidência · ' : ''}até 10 arquivos, 10 MB cada, 25 MB no total
+                  {obrigatorio ? 'Obrigatório: ao menos 1 evidência · ' : ''}até 10 arquivos · fotos e documentos até 10 MB (25 MB no total) · vídeos até 200 MB
                 </p>
               </motion.button>
 
@@ -372,7 +397,16 @@ function CampoEvidencias({ arquivos, setArquivos, obrigatorio, texto }: { arquiv
                         transition={{ type: 'spring', stiffness: 420, damping: 28 }}
                         className="group relative overflow-hidden rounded-xl border border-line bg-elevated"
                       >
-                        {a.url ? (
+                        {a.url && ehVideo(a.file) ? (
+                          <div className="relative h-24 w-full bg-black">
+                            <video src={a.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                            <span className="absolute inset-0 grid place-items-center">
+                              <span className="grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white">
+                                <Play className="ml-0.5 h-4 w-4" />
+                              </span>
+                            </span>
+                          </div>
+                        ) : a.url ? (
                           <img src={a.url} alt={a.file.name} className="h-24 w-full object-cover" />
                         ) : (
                           <div className="grid h-24 place-items-center text-muted">
@@ -402,10 +436,15 @@ function CampoEvidencias({ arquivos, setArquivos, obrigatorio, texto }: { arquiv
             <Camera className="h-4 w-4" /> Tirar foto
           </Button>
         </motion.div>
+        <motion.div whileTap={{ scale: 0.95 }} className="flex-1 sm:flex-none">
+          <Button type="button" variant="secondary" size="sm" className="w-full" onClick={() => filmadora.current?.click()}>
+            <Video className="h-4 w-4" /> Gravar vídeo
+          </Button>
+        </motion.div>
         <AnimatePresence>
           {preparando > 0 && (
             <motion.span initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-1.5 text-[12px] text-muted">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Preparando {preparando} foto(s)…
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Preparando {preparando} arquivo(s)…
             </motion.span>
           )}
         </AnimatePresence>
@@ -425,9 +464,10 @@ function PedirProrrogacao({ nc, onConcluido }: { nc: NC; onConcluido: (d: Detalh
   const minimo = [somarDias(hojeISO(), 1), prazoAtual ? somarDias(prazoAtual, 1) : ''].sort().pop() as string;
   const [data, setData] = useState('');
   const [just, setJust] = useState('');
+  const [progVideo, setProgVideo] = useState('');
   const resultado = useRef<DetalheCompleto | null>(null);
   const dias = data && prazoAtual ? Math.round((new Date(data).getTime() - new Date(prazoAtual).getTime()) / 864e5) : 0;
-  const total = arquivos.reduce((t, a) => t + a.file.size, 0);
+  const total = tamanhoNormal(arquivos);
 
   function abrir() {
     setFase('form');
@@ -445,9 +485,9 @@ function PedirProrrogacao({ nc, onConcluido }: { nc: NC; onConcluido: (d: Detalh
   async function enviar() {
     setFase('enviando');
     try {
-      const lista = [];
-      for (const a of arquivos) lista.push({ nome: a.file.name, mimeType: a.file.type || 'application/octet-stream', base64: await arquivoParaBase64(a.file) });
-      const r = await enviarOuGuardar<DetalheCompleto>('pedirProrrogacao', { nc_id: nc.nc_id, novo_prazo: data, justificativa: just.trim(), arquivos: lista }, `Prorrogação · NC ${nc.nc_id}`, usuario?.id || '');
+      const ev = await prepararEvidencias(nc.nc_id, arquivos, 'prorrogacao', (t, pct) => setProgVideo(`${t} · ${pct}%`));
+      setProgVideo('');
+      const r = await enviarOuGuardar<DetalheCompleto>('pedirProrrogacao', { nc_id: nc.nc_id, novo_prazo: data, justificativa: just.trim(), ...ev }, `Prorrogação · NC ${nc.nc_id}`, usuario?.id || '');
       if (r.enfileirado) {
         guardadoOffline();
         return;
@@ -461,6 +501,7 @@ function PedirProrrogacao({ nc, onConcluido }: { nc: NC; onConcluido: (d: Detalh
       }, 2600);
     } catch (e) {
       setFase('form');
+      setProgVideo('');
       toast({ tipo: 'erro', titulo: 'Não foi possível enviar o pedido', descricao: mensagemErro(e) });
     }
   }
@@ -536,7 +577,7 @@ function PedirProrrogacao({ nc, onConcluido }: { nc: NC; onConcluido: (d: Detalh
                 <CalendarClock className="h-8 w-8" />
               </motion.div>
               <p className="mt-4 font-semibold">Enviando o pedido…</p>
-              <p className="text-[13px] text-muted">{arquivos.length ? `com ${arquivos.length} anexo(s)` : 'registrando a justificativa'}</p>
+              <p className="text-[13px] text-muted">{progVideo || (arquivos.length ? `com ${arquivos.length} anexo(s)` : 'registrando a justificativa')}</p>
             </motion.div>
           )}
           {fase === 'sucesso' && (
@@ -817,8 +858,9 @@ function EnviarVerificacao({ nc, exigeEvidencia, onConcluido }: { nc: NC; exigeE
   const [data, setData] = useState(hojeISO());
   const [obs, setObs] = useState('');
   const [passo, setPasso] = useState(0);
+  const [progVideo, setProgVideo] = useState<{ texto: string; pct: number } | null>(null);
   const resultado = useRef<DetalheCompleto | null>(null);
-  const total = arquivos.reduce((t, a) => t + a.file.size, 0);
+  const total = tamanhoNormal(arquivos);
 
   function abrir() {
     setFase('form');
@@ -840,11 +882,11 @@ function EnviarVerificacao({ nc, exigeEvidencia, onConcluido }: { nc: NC; exigeE
     setFase('enviando');
     setPasso(0);
     try {
-      const lista = [];
-      for (const a of arquivos) lista.push({ nome: a.file.name, mimeType: a.file.type || 'application/octet-stream', base64: await arquivoParaBase64(a.file) });
+      const ev = await prepararEvidencias(nc.nc_id, arquivos, 'fechamento', (texto, pct) => setProgVideo({ texto, pct }));
+      setProgVideo(null);
       setPasso(1);
       const t = setTimeout(() => setPasso(2), 1400);
-      const r = await enviarOuGuardar<DetalheCompleto>('enviarParaVerificacao', { nc_id: nc.nc_id, data_execucao: data, observacao: obs.trim() || undefined, arquivos: lista }, `Envio para verificação · NC ${nc.nc_id}`, usuario?.id || '');
+      const r = await enviarOuGuardar<DetalheCompleto>('enviarParaVerificacao', { nc_id: nc.nc_id, data_execucao: data, observacao: obs.trim() || undefined, ...ev }, `Envio para verificação · NC ${nc.nc_id}`, usuario?.id || '');
       clearTimeout(t);
       if (r.enfileirado) {
         guardadoOffline();
@@ -861,6 +903,7 @@ function EnviarVerificacao({ nc, exigeEvidencia, onConcluido }: { nc: NC; exigeE
       }, 2600);
     } catch (e) {
       setFase('form');
+      setProgVideo(null);
       toast({ tipo: 'erro', titulo: 'Não foi possível enviar', descricao: mensagemErro(e) });
     }
   }
@@ -942,14 +985,15 @@ function EnviarVerificacao({ nc, exigeEvidencia, onConcluido }: { nc: NC; exigeE
                       </span>
                       <span className={cn(feito ? 'text-muted line-through decoration-success/40' : atual ? 'font-semibold' : 'text-muted')}>
                         {t}
-                        {i === 0 && arquivos.length > 0 && ` (${arquivos.length} arquivo${arquivos.length > 1 ? 's' : ''}, ${tamanho(total)})`}
+                        {i === 0 && arquivos.length > 0 && ` (${arquivos.length} arquivo${arquivos.length > 1 ? 's' : ''}, ${tamanho(arquivos.reduce((t, a) => t + a.file.size, 0))})`}
+                        {i === 0 && atual && progVideo && <span className="block text-[12.5px] font-normal text-muted">{progVideo.texto} · {progVideo.pct}%</span>}
                       </span>
                     </motion.li>
                   );
                 })}
               </ol>
               <div className="mx-auto mt-6 h-1.5 max-w-sm overflow-hidden rounded-full bg-elevated">
-                <motion.div className="h-full rounded-full bg-gradient-to-r from-brand to-[#ff5a63]" animate={{ width: `${Math.min(100, 12 + passo * 30)}%` }} transition={{ duration: 0.6 }} />
+                <motion.div className="h-full rounded-full bg-gradient-to-r from-brand to-[#ff5a63]" animate={{ width: `${Math.min(100, passo === 0 && progVideo ? 4 + progVideo.pct * 0.28 : 12 + passo * 30)}%` }} transition={{ duration: 0.6 }} />
               </div>
             </motion.div>
           )}
@@ -1079,6 +1123,7 @@ export default function DetalheNC() {
   const [editar, setEditar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [baixando, setBaixando] = useState<string | null>(null);
+  const [progAnexo, setProgAnexo] = useState<number | null>(null);
   const inputArq = useRef<HTMLInputElement>(null);
   const [aba, setAba] = useState<'comentarios' | 'historico'>('comentarios');
   const [excluir, setExcluir] = useState<{ id: string; nome_arquivo: string } | null>(null);
@@ -1130,6 +1175,11 @@ export default function DetalheNC() {
 
   const anexar = useMutation({
     mutationFn: async (f: File) => {
+      if (ehVideo(f)) {
+        await enviarVideo(Number(id), f, { avulso: true, onProgresso: (p) => setProgAnexo(Math.round(p * 100)) });
+        setProgAnexo(null);
+        return { enfileirado: false as const };
+      }
       if (f.size > 10 * 1024 * 1024) throw new Error('Arquivo maior que 10 MB.');
       return enviarOuGuardar('anexar', { nc_id: Number(id), nome: f.name, mimeType: f.type || 'application/octet-stream', base64: await arquivoParaBase64(f) }, `Evidência ${f.name} · NC ${id}`, eu?.id || '');
     },
@@ -1141,14 +1191,17 @@ export default function DetalheNC() {
       toast({ tipo: 'sucesso', titulo: 'Evidência anexada', descricao: 'O arquivo foi salvo com segurança.' });
       qc.invalidateQueries({ queryKey: chave });
     },
-    onError: (e) => toast({ tipo: 'erro', titulo: 'Não foi possível salvar', descricao: mensagemErro(e) }),
+    onError: (e) => {
+      setProgAnexo(null);
+      toast({ tipo: 'erro', titulo: 'Não foi possível salvar', descricao: mensagemErro(e) });
+    },
   });
 
   async function baixar(anexoId: string) {
     setBaixando(anexoId);
     try {
-      const r = await api<{ nome: string; mimeType: string; base64: string }>('baixarAnexo', { id: anexoId });
-      baixarBase64(r.base64, r.nome, r.mimeType);
+      const r = await baixarAnexoBytes(anexoId);
+      salvarBytes(r.bytes, r.nome, r.mimeType);
     } catch (e) {
       setErro(mensagemErro(e));
     } finally {
@@ -1467,14 +1520,14 @@ export default function DetalheNC() {
           <Card>
             <CardHeader
               title={`Anexos (${anexos.length})`}
-              description="Fotos e evidências (até 10 MB)"
+              description={progAnexo !== null ? `Enviando vídeo… ${progAnexo}%` : 'Fotos e documentos até 10 MB · vídeos até 200 MB'}
               action={
                 <>
                   <input
                     ref={inputArq}
                     type="file"
                     className="hidden"
-                    accept="image/*,.pdf,.doc,.docx,.xls,.xlsx"
+                    accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (f) anexar.mutate(f);

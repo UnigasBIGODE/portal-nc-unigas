@@ -36,6 +36,46 @@ function pastaDemo(id: string): Record<string, unknown> {
     },
   };
 }
+/**
+ * API do Drive simulada para os vídeos (envio em partes e download por faixa).
+ * Os bytes dos vídeos ficam só na memória desta aba (não cabem no localStorage).
+ */
+const videosDemo = new Map<string, Uint8Array>();
+const uploadsDemo = new Map<string, { nome: string; mime: string; total: number; partes: Uint8Array[] }>();
+function driveDemo(url: string, o) {
+  const r = (cod, corpo = '', cab = {}, bytes = []) => ({ getResponseCode: () => cod, getContentText: () => (typeof corpo === 'string' ? corpo : JSON.stringify(corpo)), getAllHeaders: () => cab, getContent: () => bytes });
+  if (/upload\/drive\/v3\/files\?uploadType=resumable/.test(url)) {
+    const meta = JSON.parse(o.payload);
+    const sid = 'sess-' + Math.random().toString(36).slice(2, 10);
+    uploadsDemo.set(sid, { nome: meta.name, mime: o.headers['X-Upload-Content-Type'], total: Number(o.headers['X-Upload-Content-Length']), partes: [] });
+    return r(200, '', { Location: 'https://upload.demo/' + sid });
+  }
+  const m = /^https:\/\/upload\.demo\/(sess-\w+)$/.exec(url);
+  if (m) {
+    const up = uploadsDemo.get(m[1]);
+    if (!up) return r(404);
+    up.partes.push(Uint8Array.from(o.payload, (x) => x & 0xff));
+    const recebido = up.partes.reduce((t, b) => t + b.length, 0);
+    if (recebido < up.total) return r(308, '', { Range: 'bytes=0-' + (recebido - 1) });
+    const tudo = new Uint8Array(recebido);
+    let pos = 0;
+    for (const b of up.partes) { tudo.set(b, pos); pos += b.length; }
+    const fid = 'arq-' + Math.random().toString(36).slice(2, 10);
+    videosDemo.set(fid, tudo);
+    estado.arquivos[fid] = { nome: up.nome, mime: up.mime, b64: '', video: true };
+    uploadsDemo.delete(m[1]);
+    return r(200, { id: fid });
+  }
+  const d = /drive\/v3\/files\/([^?]+)\?alt=media/.exec(url);
+  if (d) {
+    const v = videosDemo.get(decodeURIComponent(d[1]));
+    if (!v) throw new Error('Na demonstração, o vídeo só fica disponível até recarregar a página.');
+    const [, ini, fim] = /bytes=(\d+)-(\d+)/.exec(o.headers.Range).map(Number);
+    return r(206, '', {}, assinado(v.subarray(ini, Math.min(fim + 1, v.length))));
+  }
+  return null;
+}
+
 // Demonstração: assistente de IA já "configurado" (as respostas são simuladas, sem chamar o Google).
 if (!estado.props.GEMINI_API_KEY) estado.props.GEMINI_API_KEY = 'demo-sem-chave-real-0000000000';
 
@@ -238,17 +278,27 @@ export const globais = {
     getFileById: (id) => {
       const a = estado.arquivos[id];
       if (!a) throw new Error('Arquivo não encontrado');
-      return { getBlob: () => blob(assinado(Array.from(atob(a.b64), (c) => c.charCodeAt(0))), a.mime, a.nome), setTrashed: () => { delete estado.arquivos[id]; } };
+      const tamanho = a.video ? videosDemo.get(id)?.length ?? 0 : atob(a.b64).length;
+      return {
+        getBlob: () => {
+          if (a.video && !videosDemo.has(id)) throw new Error('Na demonstração, o vídeo só fica disponível até recarregar a página.');
+          return blob(a.video ? assinado(videosDemo.get(id)) : assinado(Array.from(atob(a.b64), (c) => c.charCodeAt(0))), a.mime, a.nome);
+        },
+        setTrashed: () => { delete estado.arquivos[id]; videosDemo.delete(id); },
+        getSize: () => tamanho,
+        getMimeType: () => a.mime,
+      };
     },
   },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ setMimeType() { return this; }, getContent: () => s }) },
   ScriptApp: {
+    getOAuthToken: () => 'token-demo',
     getProjectTriggers: () => [],
     deleteTrigger: () => {},
     WeekDay: { MONDAY: 'MONDAY' },
     newTrigger: () => { const b = { timeBased: () => b, everyDays: () => b, atHour: () => b, inTimezone: () => b, onWeekDay: () => b, after: () => b, create: () => ({}) }; return b; },
   },
-  UrlFetchApp: { fetch: (url: string, opts: { payload: string }) => iaDemo(url, opts) },
+  UrlFetchApp: { fetch: (url: string, opts) => driveDemo(url, opts || {}) || iaDemo(url, opts) },
 };
 
 export const estaVazio = () => !estado.sheets.NC;
